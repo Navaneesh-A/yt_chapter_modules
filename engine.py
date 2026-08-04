@@ -15,9 +15,11 @@ import time
 import ollama
 from google import genai
 import chromadb
-from youtube_transcript_api import YouTubeTranscriptApi
-from youtube_transcript_api._errors import RequestBlocked, IpBlocked
-from youtube_transcript_api.proxies import GenericProxyConfig, WebshareProxyConfig
+
+# --- Transcript fetching is now handled by a dedicated, reusable layer ---
+# (client reuse, disk caching, rate limiting, backoff+jitter, robust error
+# handling). See transcript_fetcher.py for the implementation details.
+from transcript_fetcher import fetch_transcript_segments, TranscriptFetchError
 
 CHAT_MODEL = "llama3.1"
 EMBED_MODEL = "nomic-embed-text"
@@ -68,43 +70,41 @@ def timestamp_to_seconds(ts: str) -> int:
     return h * 3600 + m * 60 + s
 
 
-def get_proxy_config():
-    webshare_user = os.environ.get("WEBSHARE_USERNAME")
-    webshare_pass = os.environ.get("WEBSHARE_PASSWORD")
-    if webshare_user and webshare_pass:
-        return WebshareProxyConfig(proxy_username=webshare_user, proxy_password=webshare_pass)
-    proxy_url = os.environ.get("PROXY_URL")
-    if proxy_url:
-        return GenericProxyConfig(http_url=proxy_url, https_url=proxy_url)
-    return None
-
-
-def fetch_transcript(video_id: str) -> str:
-    ytt_api = YouTubeTranscriptApi(proxy_config=get_proxy_config())
-    fetched = ytt_api.fetch(video_id)
-    return " ".join(snippet.text for snippet in fetched)
+def fetch_transcript(video_id: str, log=print) -> str:
+    """
+    Public API unchanged: still returns the full transcript as one string.
+    Internally now goes through the shared, cached, rate-limited fetcher
+    instead of building a fresh client and hitting the network every time.
+    """
+    try:
+        segments = fetch_transcript_segments(video_id, log=log)
+    except TranscriptFetchError as e:
+        log(str(e))
+        raise
+    return " ".join(s["text"] for s in segments)
 
 
 def fetch_transcript_with_timestamps(video_id: str, max_retries: int = 3, retry_delay: int = 20, log=print):
-    """Fetches transcript with timestamps, retrying on temporary YouTube blocks."""
-    for attempt in range(1, max_retries + 1):
-        try:
-            ytt_api = YouTubeTranscriptApi(proxy_config=get_proxy_config())
-            fetched = ytt_api.fetch(video_id)
-            return [{"start": snippet.start, "text": snippet.text} for snippet in fetched]
-        except (RequestBlocked, IpBlocked):
-            if attempt == max_retries:
-                log(f"Still blocked after {max_retries} attempts. Try restarting your router.")
-                raise
-            wait = retry_delay * attempt
-            log(f"YouTube temporarily blocked this request (attempt {attempt}/{max_retries}). Waiting {wait}s...")
-            time.sleep(wait)
+    """
+    Public API unchanged (same name, same params, same return shape:
+    list of {"start": float, "text": str} dicts).
+
+    NOTE: `retry_delay` is accepted for backward compatibility but is no
+    longer used directly - the shared fetcher now computes its own
+    exponential-backoff-with-jitter delay per attempt (see
+    transcript_fetcher.TranscriptFetcher._backoff_delay). `max_retries` IS
+    still honored and passed through.
+    """
+    try:
+        return fetch_transcript_segments(video_id, log=log, max_retries=max_retries)
+    except TranscriptFetchError as e:
+        log(str(e))
+        raise
 
 
-def save_concepts_to_markdown(video_id: str, title: str, concepts: list, output_dir: str = "."):
+def save_concepts_to_markdown(video_id: str, title: str, concepts: list, output_dir: str = ".") -> str:
     safe_title = re.sub(r'[\\/*?:"<>|]', "", title or video_id).strip()
-    filename = os.path.join(output_dir, f"{safe_title}.md")
-    # ... rest of the saving code ...
+    filename = f"{output_dir}/{safe_title}.md"
 
     lines = [f"# {title or video_id}", "", f"Source: https://youtu.be/{video_id}", ""]
     for c in concepts:
