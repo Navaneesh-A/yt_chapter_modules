@@ -101,9 +101,10 @@ def fetch_transcript_with_timestamps(video_id: str, max_retries: int = 3, retry_
             time.sleep(wait)
 
 
-def save_concepts_to_markdown(video_id: str, title: str, concepts: list, output_dir: str = ".") -> str:
+def save_concepts_to_markdown(video_id: str, title: str, concepts: list, output_dir: str = "."):
     safe_title = re.sub(r'[\\/*?:"<>|]', "", title or video_id).strip()
-    filename = f"{output_dir}/{safe_title}.md"
+    filename = os.path.join(output_dir, f"{safe_title}.md")
+    # ... rest of the saving code ...
 
     lines = [f"# {title or video_id}", "", f"Source: https://youtu.be/{video_id}", ""]
     for c in concepts:

@@ -1,0 +1,12 @@
+# Ignore heavy build folders & PyInstaller specs
+build/
+dist/
+gui.spec
+
+# Ignore local database & Python cache
+yt_knowledge_base/
+__pycache__/
+
+# Optional: Ignore generated markdown notes (keeps your repo clean)
+*.md
+!README.md

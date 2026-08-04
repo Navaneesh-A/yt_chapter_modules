@@ -23,8 +23,12 @@ class Api:
     def __init__(self):
         self.window = None
 
+    # def _log(self, message: str):
+    #     """Sends a log line to the browser window's console panel."""
+    #     safe = json.dumps(str(message))
+    #     if self.window:
+    #         self.window.evaluate_js(f"appendLog({safe})")
     def _log(self, message: str):
-        """Sends a log line to the browser window's console panel."""
         safe = json.dumps(str(message))
         if self.window:
             self.window.evaluate_js(f"appendLog({safe})")
@@ -52,16 +56,19 @@ class Api:
         webbrowser.open(url)
 
     def list_notes(self):
-        """Returns a list of saved markdown filenames in the current directory."""
+        import glob
         files = glob.glob("*.md")
         return [{"filename": f, "path": os.path.abspath(f)} for f in files]
 
     def read_note(self, filename: str):
-        """Reads and returns the content of a specific markdown file."""
-        safe_name = os.path.basename(filename)  # Prevent path traversal
+        safe_name = os.path.basename(filename)
         if os.path.exists(safe_name):
-            with open(safe_name, "r", encoding="utf-8") as f:
-                return f.read()
+            for enc in ["utf-8", "utf-16", "utf-8-sig", "latin-1"]:
+                try:
+                    with open(safe_name, "r", encoding=enc) as f:
+                        return f.read()
+                except (UnicodeDecodeError, UnicodeError):
+                    continue
         return "File not found."
 
     
@@ -76,7 +83,7 @@ def main():
         min_size=(600, 500),
     )
     api.window = window
-    webview.start()
+    webview.start(gui="edgechromium", debug=False)
 
 
 if __name__ == "__main__":

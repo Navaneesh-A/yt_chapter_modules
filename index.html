@@ -231,7 +231,11 @@
 
   <script>
     // Call this when the window loads
-    window.addEventListener('DOMContentLoaded', () => {
+    // window.addEventListener('DOMContentLoaded', () => {
+    //   loadSavedNotes();
+    // });
+    // 1. Change DOMContentLoaded to pywebviewready
+    window.addEventListener('pywebviewready', () => {
       loadSavedNotes();
     });
 
@@ -255,11 +259,26 @@
       });
     }
 
+    // function openNote(filename) {
+    //   window.pywebview.api.read_note(filename.trim()).then(content => {
+    //     const results = document.getElementById('results');
+    //     // Simple display of the markdown text (or use a library like marked.js for full rendering)
+    //     results.innerHTML = `<pre style="white-space: pre-wrap; font-family: var(--mono); font-size: 12.5px;">${escapeHtml(content)}</pre>`;
+    //   });
+    //
+    // we can see as markdown with clickable links
     function openNote(filename) {
       window.pywebview.api.read_note(filename.trim()).then(content => {
         const results = document.getElementById('results');
-        // Simple display of the markdown text (or use a library like marked.js for full rendering)
-        results.innerHTML = `<pre style="white-space: pre-wrap; font-family: var(--mono); font-size: 12.5px;">${escapeHtml(content)}</pre>`;
+
+        // Parse Markdown links, headers, and dividers into clickable HTML
+        let html = escapeHtml(content)
+          .replace(/\[(.*?)\]\((.*?)\)/g, '<a style="color:var(--accent); cursor:pointer; text-decoration:underline;" onclick="openLink(\'$2\')">$1 &rarr;</a>')
+          .replace(/^## (.*$)/gim, '<h3 style="color:var(--text); margin-top:20px; margin-bottom:6px;">$1</h3>')
+          .replace(/^# (.*$)/gim, '<h2 style="color:var(--text); margin-top:10px;">$1</h2>')
+          .replace(/^---$/gim, '<hr style="border:0; border-top:1px solid var(--border); margin:18px 0;">');
+
+        results.innerHTML = `<div style="font-size:13.5px; line-height:1.6; white-space:pre-wrap;">${html}</div>`;
       });
     }
     function appendLog(msg) {
@@ -317,6 +336,8 @@
         banner.textContent = `Saved to notes file: ${data.saved_path}`;
         banner.style.display = 'block';
       }
+      // Refresh the notes list sidebar immediately
+      loadSavedNotes();
     }
 
     function showError() {
