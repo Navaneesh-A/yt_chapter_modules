@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <title>YouTube Concept Learner</title>
+  <style>
+    :root {
+      --bg: #14151a;
+      --panel: #1c1e26;
+      --border: #2c2f3a;
+      --text: #e6e6ea;
+      --muted: #8b8fa3;
+      --accent: #6c8cff;
+      --accent-dim: #3a4a8f;
+      --mono: 'Consolas', 'SF Mono', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, 'Segoe UI', sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      padding: 18px 24px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    header h1 {
+      font-size: 16px;
+      font-weight: 600;
+      margin: 0;
+      letter-spacing: 0.2px;
+    }
+
+    header p {
+      margin: 4px 0 0;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .form-row {
+      display: flex;
+      gap: 24px;
+      padding: 18px 24px;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel);
+    }
+
+    .field {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field label {
+      font-size: 11.5px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    input[type=text] {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 11px;
+      border-radius: 6px;
+      font-size: 13.5px;
+      outline: none;
+    }
+
+    input[type=text]:focus {
+      border-color: var(--accent);
+    }
+
+    button {
+      align-self: flex-end;
+      background: var(--accent);
+      color: #0e0f13;
+      border: none;
+      font-weight: 600;
+      font-size: 13.5px;
+      padding: 10px 22px;
+      border-radius: 6px;
+      cursor: pointer;
+      height: 38px;
+    }
+
+    button:disabled {
+      background: var(--accent-dim);
+      color: var(--muted);
+      cursor: not-allowed;
+    }
+
+    .body {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+    }
+
+    .log-panel {
+      width: 340px;
+      border-right: 1px solid var(--border);
+      padding: 14px 18px;
+      overflow-y: auto;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.6;
+      color: var(--muted);
+      background: #101116;
+    }
+
+    .log-panel .line {
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .log-panel .line.err {
+      color: #ff6b6b;
+    }
+
+    .results-panel {
+      flex: 1;
+      overflow-y: auto;
+      padding: 22px 28px;
+    }
+
+    .placeholder {
+      color: var(--muted);
+      font-size: 13.5px;
+      margin-top: 40px;
+      text-align: center;
+    }
+
+    .concept {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      background: var(--panel);
+    }
+
+    .concept .time {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--accent);
+      background: rgba(108, 140, 255, 0.12);
+      padding: 2px 8px;
+      border-radius: 4px;
+      margin-bottom: 6px;
+    }
+
+    .concept .title {
+      font-size: 14.5px;
+      font-weight: 600;
+      margin: 2px 0 4px;
+    }
+
+    .concept .summary {
+      font-size: 13px;
+      color: var(--muted);
+      margin: 0 0 8px;
+      line-height: 1.5;
+    }
+
+    .concept .watch {
+      font-size: 12.5px;
+      color: var(--accent);
+      cursor: pointer;
+      text-decoration: none;
+    }
+
+    .concept .watch:hover {
+      text-decoration: underline;
+    }
+
+    .saved-banner {
+      font-size: 12.5px;
+      color: var(--muted);
+      padding: 10px 24px;
+      border-top: 1px solid var(--border);
+      background: var(--panel);
+    }
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <h1>YouTube Concept Learner</h1>
+    <p>Paste a video, get it broken into concepts with clickable timestamps.</p>
+  </header>
+
+  <div class="form-row">
+    <div class="field">
+      <label>YouTube URL</label>
+      <input type="text" id="urlInput" placeholder="https://youtube.com/watch?v=...">
+    </div>
+    <div class="field">
+      <label>Title (optional)</label>
+      <input type="text" id="titleInput" placeholder="My Video">
+    </div>
+    <button id="runBtn" onclick="run()">Analyze</button>
+  </div>
+
+  <div class="body">
+    <div class="log-panel" id="log"></div>
+    <div class="results-panel" id="results">
+      <div class="placeholder">Results will appear here once analysis finishes.</div>
+    </div>
+  </div>
+  <!-- Add this inside your .body container in index.html -->
+  <div class="sidebar-notes"
+    style="width: 260px; border-right: 1px solid var(--border); padding: 14px; overflow-y: auto;">
+    <h3 style="font-size: 13px; color: var(--muted); margin-top: 0;">Saved Notes</h3>
+    <div id="notesList">Loading...</div>
+  </div>
+  <div class="saved-banner" id="savedBanner" style="display:none;"></div>
+
+  <script>
+    // Call this when the window loads
+    window.addEventListener('DOMContentLoaded', () => {
+      loadSavedNotes();
+    });
+
+    function loadSavedNotes() {
+      window.pywebview.api.list_notes().then(files => {
+        const container = document.getElementById('notesList');
+        container.innerHTML = '';
+        if (files.length === 0) {
+          container.innerHTML = '<div style="font-size:12px; color:var(--muted);">No saved notes yet.</div>';
+          return;
+        }
+        files.forEach(file => {
+          const item = document.createElement('div');
+          item.style.cssText = 'font-size:12.5px; padding:6px 8px; cursor:pointer; border-radius:4px; margin-bottom:4px; color:var(--text);';
+          item.textContent = file.filename;
+          item.onmouseover = () => item.style.background = 'var(--border)';
+          item.onmouseout = () => item.style.background = 'transparent';
+          item.onclick = () => openNote(file.filename);
+          container.appendChild(item);
+        });
+      });
+    }
+
+    function openNote(filename) {
+      window.pywebview.api.read_note(filename.trim()).then(content => {
+        const results = document.getElementById('results');
+        // Simple display of the markdown text (or use a library like marked.js for full rendering)
+        results.innerHTML = `<pre style="white-space: pre-wrap; font-family: var(--mono); font-size: 12.5px;">${escapeHtml(content)}</pre>`;
+      });
+    }
+    function appendLog(msg) {
+      const log = document.getElementById('log');
+      const line = document.createElement('div');
+      line.className = 'line' + (msg.startsWith('ERROR') ? ' err' : '');
+      line.textContent = msg;
+      log.appendChild(line);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function run() {
+      const url = document.getElementById('urlInput').value.trim();
+      const title = document.getElementById('titleInput').value.trim();
+      if (!url) { appendLog('ERROR: enter a YouTube URL first.'); return; }
+
+      document.getElementById('log').innerHTML = '';
+      document.getElementById('results').innerHTML = '<div class="placeholder">Working...</div>';
+      document.getElementById('savedBanner').style.display = 'none';
+      document.getElementById('runBtn').disabled = true;
+      document.getElementById('runBtn').textContent = 'Analyzing...';
+
+      window.pywebview.api.run_segmentation(url, title);
+    }
+
+    function showResults(data) {
+      document.getElementById('runBtn').disabled = false;
+      document.getElementById('runBtn').textContent = 'Analyze';
+
+      const results = document.getElementById('results');
+      results.innerHTML = '';
+
+      if (!data.concepts || data.concepts.length === 0) {
+        results.innerHTML = '<div class="placeholder">No concepts found. Check the log on the left.</div>';
+        return;
+      }
+
+      data.concepts.forEach(c => {
+        const seconds = timestampToSeconds(c.start);
+        const link = `https://youtu.be/${data.video_id}?t=${seconds}`;
+
+        const div = document.createElement('div');
+        div.className = 'concept';
+        div.innerHTML = `
+        <span class="time">${c.start} - ${c.end}</span>
+        <div class="title">${escapeHtml(c.title)}</div>
+        <p class="summary">${escapeHtml(c.summary)}</p>
+        <a class="watch" onclick="openLink('${link}')">Watch this part &rarr;</a>
+      `;
+        results.appendChild(div);
+      });
+
+      if (data.saved_path) {
+        const banner = document.getElementById('savedBanner');
+        banner.textContent = `Saved to notes file: ${data.saved_path}`;
+        banner.style.display = 'block';
+      }
+    }
+
+    function showError() {
+      document.getElementById('runBtn').disabled = false;
+      document.getElementById('runBtn').textContent = 'Analyze';
+    }
+
+    function openLink(url) {
+      window.pywebview.api.open_link(url);
+    }
+
+    function timestampToSeconds(ts) {
+      const parts = ts.split(':').map(Number);
+      while (parts.length < 3) parts.unshift(0);
+      return parts[0] * 3600 + parts[1] * 60 + parts[2];
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+  </script>
+
+</body>
+
+</html>
